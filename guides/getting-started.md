@@ -47,12 +47,15 @@ Each span is created as a `CLIENT` span with the following attributes:
 | `db.collection.name`   | `<<"users">>`        | Table name (from Kura source)      |
 | `db.kura.repo`         | `<<"my_app_repo">>`  | Kura repo module                   |
 | `db.kura.num_rows`     | `3`                  | Number of rows returned/affected   |
+| `db.query.parameter_count` | `2`              | Number of bound query parameters   |
+| `db.kura.tenant`       | `<<"tenant_a">>`     | Tenant prefix or `field:value`, when the query has one |
 
 Span names follow the pattern `"OPERATION table"`, for example `"SELECT users"`
 or `"INSERT posts"`. If no table source is available, the span name is just the
 operation (e.g., `"BEGIN"`).
 
-Failed queries set the span status to `ERROR` with the message `"query failed"`.
+Failed queries set the span status to `ERROR` with the error reason as the
+message, or `"query failed"` when there is no reason.
 
 ## Configuration
 
@@ -67,6 +70,7 @@ opentelemetry_kura:setup(#{
 | Option      | Default            | Description             |
 |-------------|--------------------|-------------------------|
 | `db_system` | `<<"postgresql">>` | Value for `db.system`   |
+| `sanitize_query` | full query | `true` records `[SANITIZED]`; a `fun/1` rewrites the query |
 
 ## Viewing traces
 

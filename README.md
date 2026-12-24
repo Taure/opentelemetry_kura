@@ -39,6 +39,7 @@ Each span includes:
 | `db.kura.repo` | Repo module name |
 | `db.kura.num_rows` | Number of rows returned/affected |
 | `db.query.parameter_count` | Number of bound query parameters |
+| `db.kura.tenant` | The query's tenant prefix or `field:value` (when the query has one) |
 
 Span names follow the `"OPERATION table"` convention (e.g. `"SELECT users"`, `"INSERT posts"`).
 
@@ -46,7 +47,8 @@ Span names follow the `"OPERATION table"` convention (e.g. `"SELECT users"`, `"I
 
 ```erlang
 opentelemetry_kura:setup(#{
-    db_system => <<"postgresql">>  %% default
+    db_system => <<"postgresql">>,  %% default
+    sanitize_query => true          %% record [SANITIZED], or a fun/1 to rewrite the query
 }).
 ```
 
