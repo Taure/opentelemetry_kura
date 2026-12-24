@@ -89,18 +89,52 @@ handle_event(_Event, Measurements, Metadata, Config) ->
     otel_span:end_span(SpanCtx, opentelemetry:timestamp()),
     ok.
 
+-doc """
+The span name: the operation followed by the table, or the operation alone
+when the query has no source.
+
+```erlang
+1> opentelemetry_kura:span_name(~"SELECT", ~"users").
+<<"SELECT users">>
+2> opentelemetry_kura:span_name(~"BEGIN", undefined).
+<<"BEGIN">>
+```
+""".
 -spec span_name(binary(), binary() | undefined) -> binary().
 span_name(Operation, undefined) ->
     Operation;
 span_name(Operation, Source) ->
     <<Operation/binary, " ", Source/binary>>.
 
+-doc """
+Adds the table as `db.collection.name`, unless the query has no source.
+
+```erlang
+1> opentelemetry_kura:maybe_add_source(#{}, ~"users").
+#{'db.collection.name' => <<"users">>}
+2> opentelemetry_kura:maybe_add_source(#{}, undefined).
+#{}
+```
+""".
 -spec maybe_add_source(map(), binary() | undefined) -> map().
 maybe_add_source(Attrs, undefined) ->
     Attrs;
 maybe_add_source(Attrs, Source) ->
     Attrs#{'db.collection.name' => Source}.
 
+-doc """
+Adds the query's tenant as `db.kura.tenant`: the schema prefix, or the
+tenant attribute as `field:value`.
+
+```erlang
+1> opentelemetry_kura:maybe_add_tenant(#{}, {prefix, ~"tenant_a"}).
+#{'db.kura.tenant' => <<"tenant_a">>}
+2> opentelemetry_kura:maybe_add_tenant(#{}, {attribute, {org_id, 42}}).
+#{'db.kura.tenant' => <<"org_id:42">>}
+3> opentelemetry_kura:maybe_add_tenant(#{}, undefined).
+#{}
+```
+""".
 -spec maybe_add_tenant(map(), undefined | {prefix, binary()} | {attribute, {atom(), term()}}) ->
     map().
 maybe_add_tenant(Attrs, undefined) ->
@@ -110,12 +144,35 @@ maybe_add_tenant(Attrs, {prefix, P}) ->
 maybe_add_tenant(Attrs, {attribute, {F, V}}) ->
     Attrs#{'db.kura.tenant' => iolist_to_binary([atom_to_binary(F, utf8), ~":", format_value(V)])}.
 
+-doc """
+A tenant attribute value as text.
+
+```erlang
+1> opentelemetry_kura:format_value(acme).
+<<"acme">>
+2> opentelemetry_kura:format_value(42).
+<<"42">>
+3> opentelemetry_kura:format_value({1, 2}).
+<<"{1,2}">>
+```
+""".
 -spec format_value(term()) -> binary().
 format_value(V) when is_binary(V) -> V;
 format_value(V) when is_atom(V) -> atom_to_binary(V, utf8);
 format_value(V) when is_integer(V) -> integer_to_binary(V);
 format_value(V) -> iolist_to_binary(io_lib:format(~"~p", [V])).
 
+-doc """
+The query as recorded in `db.statement`, following the `sanitize_query`
+option of `setup/1`.
+
+```erlang
+1> opentelemetry_kura:sanitize_query(~"SELECT 1", #{}).
+<<"SELECT 1">>
+2> opentelemetry_kura:sanitize_query(~"SELECT 1", #{sanitize_query => true}).
+<<"[SANITIZED]">>
+```
+""".
 -spec sanitize_query(binary(), map()) -> binary().
 sanitize_query(Query, #{sanitize_query := Fun}) when is_function(Fun, 1) -> Fun(Query);
 sanitize_query(_Query, #{sanitize_query := true}) -> ~"[SANITIZED]";
@@ -132,6 +189,16 @@ maybe_set_error(SpanCtx, error, Reason) ->
 maybe_set_error(_SpanCtx, ok, _Reason) ->
     ok.
 
+-doc """
+The SQL operation from the start of a query, or `OTHER`.
+
+```erlang
+1> opentelemetry_kura:extract_operation(~"SELECT * FROM users").
+<<"SELECT">>
+2> opentelemetry_kura:extract_operation(~"TRUNCATE users").
+<<"OTHER">>
+```
+""".
 -spec extract_operation(binary()) -> binary().
 extract_operation(<<"SELECT", _/binary>>) -> ~"SELECT";
 extract_operation(<<"INSERT", _/binary>>) -> ~"INSERT";
